@@ -23,6 +23,7 @@ __author__ = "vasilios@google.com (Vasilios Hoffman)"
 
 from configparser import ConfigParser
 import logging
+import os
 import re
 
 # known nss map types.
@@ -237,11 +238,48 @@ def Options(items, name):
     return options
 
 
+def InterpolateValue(value):
+    """Interpolate variables in a configuration value.
+
+    Supports the following variable patterns:
+    - ${ENV_VARNAME} - Replaced with environment variable value
+    - $ENV_VARNAME - Replaced with environment variable value (simple form)
+
+    If an environment variable is not found, the variable reference is left
+    unchanged.
+
+    Args:
+      value: string value potentially containing variable references
+
+    Returns:
+      value with variables interpolated
+    """
+    if not isinstance(value, str):
+        return value
+
+    # Pattern for ${VARNAME} syntax
+    pattern_braces = re.compile(r"\$\{([^}]+)\}")
+    # Pattern for $VARNAME syntax (word characters only, not followed by {)
+    pattern_simple = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)(?![{])")
+
+    def replace_var(match):
+        var_name = match.group(1)
+        return os.environ.get(var_name, match.group(0))
+
+    # First handle ${VARNAME} syntax
+    value = pattern_braces.sub(replace_var, value)
+    # Then handle $VARNAME syntax
+    value = pattern_simple.sub(replace_var, value)
+
+    return value
+
+
 def FixValue(value):
     """Helper function to fix values loaded from a config file.
 
-    Currently we strip bracketed quotes as well as convert numbers to
-    floats for configuration parameters expecting numerical data types.
+    Currently we strip bracketed quotes, perform variable interpolation,
+    and convert numbers to floats for configuration parameters expecting
+    numerical data types.
 
     Args:
       value: value to be converted
@@ -254,6 +292,9 @@ def FixValue(value):
         value.startswith("'") and value.endswith("'")
     ):
         value = value[1:-1]
+
+    # Perform variable interpolation
+    value = InterpolateValue(value)
 
     # Convert to float if necessary.  Python converts between floats and ints
     # on demand, but won't attempt string conversion automagically.

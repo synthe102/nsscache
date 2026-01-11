@@ -384,5 +384,73 @@ class TestClassMethods(unittest.TestCase):
         os.unlink(nsswitch_filename)
 
 
+class TestInterpolateValue(unittest.TestCase):
+    """Unit tests for config.InterpolateValue()."""
+
+    def setUp(self):
+        # Save original environment
+        self.original_env = os.environ.copy()
+
+    def tearDown(self):
+        # Restore original environment
+        os.environ.clear()
+        os.environ.update(self.original_env)
+
+    def testInterpolateBraceSyntax(self):
+        """Test ${VAR} syntax interpolation."""
+        os.environ["TEST_VAR"] = "test_value"
+        result = config.InterpolateValue("prefix_${TEST_VAR}_suffix")
+        self.assertEqual(result, "prefix_test_value_suffix")
+
+    def testInterpolateSimpleSyntax(self):
+        """Test $VAR syntax interpolation."""
+        os.environ["TEST_VAR"] = "test_value"
+        result = config.InterpolateValue("prefix_$TEST_VAR_suffix")
+        # Note: $TEST_VAR_suffix is treated as one var name
+        # So we test with a space or end of string
+        result = config.InterpolateValue("value=$TEST_VAR")
+        self.assertEqual(result, "value=test_value")
+
+    def testInterpolateMultipleVars(self):
+        """Test multiple variable interpolation."""
+        os.environ["VAR1"] = "value1"
+        os.environ["VAR2"] = "value2"
+        result = config.InterpolateValue("${VAR1}_and_${VAR2}")
+        self.assertEqual(result, "value1_and_value2")
+
+    def testInterpolateUndefinedVar(self):
+        """Test that undefined variables are left unchanged."""
+        # Make sure the var doesn't exist
+        if "UNDEFINED_VAR" in os.environ:
+            del os.environ["UNDEFINED_VAR"]
+        result = config.InterpolateValue("${UNDEFINED_VAR}")
+        self.assertEqual(result, "${UNDEFINED_VAR}")
+
+    def testInterpolateEmptyValue(self):
+        """Test interpolation with empty environment variable."""
+        os.environ["EMPTY_VAR"] = ""
+        result = config.InterpolateValue("prefix${EMPTY_VAR}suffix")
+        self.assertEqual(result, "prefixsuffix")
+
+    def testInterpolateNonString(self):
+        """Test that non-string values are returned unchanged."""
+        result = config.InterpolateValue(123)
+        self.assertEqual(result, 123)
+        result = config.InterpolateValue(None)
+        self.assertEqual(result, None)
+
+    def testInterpolateInFixValue(self):
+        """Test that FixValue performs interpolation."""
+        os.environ["MY_TOKEN"] = "secret123"
+        result = config.FixValue("Bearer ${MY_TOKEN}")
+        self.assertEqual(result, "Bearer secret123")
+
+    def testInterpolateWithQuotes(self):
+        """Test interpolation with quoted strings."""
+        os.environ["MY_VAR"] = "my_value"
+        result = config.FixValue('"prefix_${MY_VAR}_suffix"')
+        self.assertEqual(result, "prefix_my_value_suffix")
+
+
 if __name__ == "__main__":
     unittest.main()

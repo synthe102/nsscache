@@ -55,6 +55,7 @@ class HttpFilesSource(source.Source):
     RETRY_DELAY = 5
     RETRY_MAX = 3
     TLS_CACERTFILE = "/etc/ssl/certs/ca-certificates.crt"
+    HTTP_HEADERS = []
 
     # for registration
     name = "http"
@@ -77,6 +78,8 @@ class HttpFilesSource(source.Source):
             conn.setopt(pycurl.USERAGENT, "nsscache")
             if self.conf["http_proxy"]:
                 conn.setopt(pycurl.PROXY, self.conf["http_proxy"])
+            if self.conf["http_headers"]:
+                conn.setopt(pycurl.HTTPHEADER, self.conf["http_headers"])
 
         self.conn = conn
 
@@ -102,6 +105,37 @@ class HttpFilesSource(source.Source):
             configuration["tls_cacertfile"] = self.TLS_CACERTFILE
         if "http_proxy" not in configuration:
             configuration["http_proxy"] = None
+        if "http_headers" not in configuration:
+            configuration["http_headers"] = self.HTTP_HEADERS
+        else:
+            # Parse http_headers from string to list if needed
+            configuration["http_headers"] = self._ParseHttpHeaders(
+                configuration["http_headers"]
+            )
+
+    def _ParseHttpHeaders(self, headers_config):
+        """Parse HTTP headers from configuration value to a list.
+
+        Headers can be specified as:
+        - A list (already parsed)
+        - A string with headers separated by newlines
+        - A single header string
+
+        Each header should be in format "Header-Name: Header-Value"
+
+        Args:
+          headers_config: The headers configuration value
+
+        Returns:
+          A list of header strings
+        """
+        if isinstance(headers_config, list):
+            return headers_config
+        if not headers_config:
+            return []
+        # Split by newlines and filter empty lines
+        headers = [h.strip() for h in str(headers_config).split("\n")]
+        return [h for h in headers if h]
 
     def GetPasswdMap(self, since=None):
         """Return the passwd map from this source.

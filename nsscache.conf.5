@@ -43,6 +43,17 @@ Apart from the \fIsource\fP, \fIcache\fP, and \fImaps\fP configuration
 options, all options are prefixed by the name of the module that they
 configure.
 
+.SS Variable Interpolation
+Configuration values support environment variable interpolation using
+\fB${VAR}\fP or \fB$VAR\fP syntax. If an environment variable is not
+defined, the variable reference is left unchanged. For example:
+.nf
+
+http_passwd_url = https://api.example.com/passwd?token=${API_TOKEN}
+http_headers = Authorization: Bearer ${AUTH_TOKEN}
+
+.fi
+
 A complete list of configuration options follows.
 
 .SH DEFAULT-only OPTIONS
@@ -322,6 +333,22 @@ URL for an HTTP endpoint that returns a file containing
 .B sshkey
 records in the standard format. E.g.
 .I root:ssh-rsa ...
+
+.TP
+.B http_headers
+Custom HTTP headers to include in requests. Multiple headers can be
+specified, one per line. Each header should be in the format
+"Header-Name: Header-Value". Environment variable interpolation is
+supported using ${VAR} or $VAR syntax. For example:
+.nf
+
+http_headers = Authorization: Bearer ${AUTH_TOKEN}
+    X-Custom-Header: custom-value
+    X-API-Key: ${API_KEY}
+
+.fi
+Headers are useful for authentication or passing custom metadata to
+the HTTP endpoint.
 
 .SH files CACHE OPTIONS
 These options configure the behaviour of the

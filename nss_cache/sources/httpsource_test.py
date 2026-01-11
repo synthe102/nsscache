@@ -49,6 +49,7 @@ class TestHttpSource(unittest.TestCase):
             "retry_max": "TEST_RETRY_MAX",
             "tls_cacertfile": "TEST_TLS_CACERTFILE",
             "http_proxy": "HTTP_PROXY",
+            "http_headers": "Authorization: Bearer token123\nX-Custom-Header: value",
         }
 
     def testDefaultConfiguration(self):
@@ -71,6 +72,7 @@ class TestHttpSource(unittest.TestCase):
             source.conf["tls_cacertfile"], httpsource.HttpFilesSource.TLS_CACERTFILE
         )
         self.assertEqual(source.conf["http_proxy"], None)
+        self.assertEqual(source.conf["http_headers"], [])
 
     def testOverrideDefaultConfiguration(self):
         source = httpsource.HttpFilesSource(self.config)
@@ -82,6 +84,28 @@ class TestHttpSource(unittest.TestCase):
         self.assertEqual(source.conf["retry_max"], "TEST_RETRY_MAX")
         self.assertEqual(source.conf["tls_cacertfile"], "TEST_TLS_CACERTFILE")
         self.assertEqual(source.conf["http_proxy"], "HTTP_PROXY")
+        self.assertEqual(
+            source.conf["http_headers"],
+            ["Authorization: Bearer token123", "X-Custom-Header: value"],
+        )
+
+    def testParseHttpHeadersFromString(self):
+        source = httpsource.HttpFilesSource({})
+        # Test single header
+        result = source._ParseHttpHeaders("Authorization: Bearer token")
+        self.assertEqual(result, ["Authorization: Bearer token"])
+        # Test multiple headers with newlines
+        result = source._ParseHttpHeaders("Header1: value1\nHeader2: value2")
+        self.assertEqual(result, ["Header1: value1", "Header2: value2"])
+        # Test with empty lines
+        result = source._ParseHttpHeaders("Header1: value1\n\nHeader2: value2\n")
+        self.assertEqual(result, ["Header1: value1", "Header2: value2"])
+        # Test empty string
+        result = source._ParseHttpHeaders("")
+        self.assertEqual(result, [])
+        # Test list input (already parsed)
+        result = source._ParseHttpHeaders(["Header1: value1", "Header2: value2"])
+        self.assertEqual(result, ["Header1: value1", "Header2: value2"])
 
 
 class TestHttpUpdateGetter(unittest.TestCase):
